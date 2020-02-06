@@ -1,0 +1,52 @@
+#!/bin/bash
+
+set -eu
+
+cd "$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
+
+_namespace() {
+  printf "kube-system"
+}
+
+up() {
+  echo "Install/upgrade Nginx Ingress via Helm"
+  helm repo add stable https://kubernetes-charts.storage.googleapis.com/
+  helm repo update
+  helm upgrade --install nginx-ingress stable/nginx-ingress \
+    --namespace "$(_namespace)"
+  kubectl -n "$(_namespace)" rollout status deploy/nginx-ingress-controller
+}
+
+down() {
+  namespace=$(_namespace)
+  set +x
+  helm delete nginx-ingress -n "$(_namespace)"
+}
+
+kwt_routing() {
+  [[ "$(command -v kwt)X" != "X" ]] || { echo "ERROR: install 'kwt'"; exit 1; }
+
+  api_ip=$(kubectl get svc -n "$(_namespace)" rancher --template '{{.spec.clusterIP}}')
+
+  echo "Mapping https://$(_hostname) to internal IP ${api_ip}..."
+  echo
+  hostname=$(_hostname)
+  namespace=$(_namespace)
+  set -x
+  sudo -E kwt net start --dns-map "${hostname}=${api_ip}" --namespace "$namespace"
+}
+
+case "${1:-usage}" in
+  up)
+    shift
+    up
+    ;;
+
+  kwt)
+    shift
+    kwt_routing
+    ;;
+
+  *)
+    ;;
+esac

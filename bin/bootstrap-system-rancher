@@ -20,13 +20,13 @@ up() {
     --namespace "$(_namespace)" \
     --set ingress.tls.source=rancher \
     --set hostname="$(_hostname)"
-  kubectl -n cattle-system rollout status deploy/rancher
+  kubectl -n "$(_namespace)" rollout status deploy/rancher
 }
 
 down() {
   namespace=$(_namespace)
   set +x
-  helm delete rancher -n cattle-system
+  helm delete rancher -n "$(_namespace)"
 }
 
 kwt_routing() {
